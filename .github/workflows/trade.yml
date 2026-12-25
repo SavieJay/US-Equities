@@ -1,0 +1,101 @@
+# Runs the entered bot on GitHub's machines, so no computer of ours has to stay on.
+#
+# A job may last six hours and a session with its margins is longer, so each day is two legs run one after the other,
+# handing the bot's state over through the cache. Several start times are listed because GitHub can start a scheduled run
+# late or drop it: `concurrency` allows one run at a time, and the one left waiting takes over if the first fails.
+name: Trade
+
+on:
+  schedule:
+    - cron: '7 13 28-30 12 *'
+    - cron: '37 13 28-30 12 *'
+    - cron: '7 14 28-30 12 *'
+    - cron: '7 16 28-30 12 *'
+    - cron: '37 18 28-30 12 *'
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/trade.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trade-${{ github.event_name == 'push' && 'test' || 'live' }}
+  cancel-in-progress: false
+
+env:
+  ENTERED_COMMIT: c0fe84638f4dbf8e2e639ba52da73707eebf2453 # the commit submitted to make.fun; its first 8 characters tag every order
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.ENTERED_COMMIT }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm test
+      - name: predicted.gg answers
+        run: curl -fsS --retry 5 --retry-all-errors -o /dev/null https://api.predicted.gg/v1/status
+      - name: The trading key works
+        if: github.event_name != 'push'
+        env:
+          CT_API_KEY: ${{ secrets.CT_API_KEY }}
+        run: |
+          [ -n "$CT_API_KEY" ] || { echo '::error::Add the repository secret CT_API_KEY first'; exit 1; }
+          curl -fsS --retry 5 -o /dev/null -H "Authorization: Bearer $CT_API_KEY" https://api.predicted.gg/v1/account \
+            || { echo '::error::predicted.gg refused the key in CT_API_KEY'; exit 1; }
+          echo 'The key works.'
+
+  trade:
+    needs: check
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        leg: [1, 2]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.ENTERED_COMMIT }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/cache/restore@v5
+        with:
+          path: state
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.leg }}
+          restore-keys: state-
+      - name: Trade until the close
+        env:
+          CT_API_KEY: ${{ secrets.CT_API_KEY }}
+        run: |
+          case "$(date -u +%F)" in
+            2026-12-28|2026-12-29|2026-12-30) ;;
+            *) echo 'No session today.'; exit 0 ;;
+          esac
+          # A leg that died never saved its state, so move the order counter past anything it may have used.
+          node -e '
+            const fs = require("fs"), file = "state/bot.json";
+            if (!fs.existsSync(file)) process.exit();
+            const state = JSON.parse(fs.readFileSync(file, "utf8"));
+            state.seq = Math.max(state.seq, Math.floor((Date.now() - Date.parse("2026-12-23T04:13:00Z")) / 1000));
+            fs.writeFileSync(file, JSON.stringify(state));'
+          close=$(date -ud "$(date -u +%F) 21:02" +%s)
+          leg=$(( $(date +%s) + 340 * 60 ))
+          stop=$(( close < leg ? close : leg ))
+          while left=$(( stop - $(date +%s) )); [ "$left" -gt 0 ]; do
+            timeout "$left" node src/bot.ts || true
+            sleep 5
+          done
+      - uses: actions/cache/save@v5
+        if: always()
+        with:
+          path: state
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.leg }}
