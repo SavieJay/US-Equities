@@ -1,0 +1,13 @@
+{
+  "name": "us-equities",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "bind": "node src/bind.ts",
+    "bot": "node src/bot.ts",
+    "test": "node --test test/bot.test.ts"
+  }
+}
