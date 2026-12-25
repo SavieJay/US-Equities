@@ -14,7 +14,7 @@ large caps (or an inverse index fund when the market falls), sizes them to a dai
 - **Entry.** After 30 minutes of marks, each symbol's drift since the open and over the last 45 minutes is measured in
   standard deviations. Up to four names scoring above 1 are held until they fall below 0.1. New names are considered every
   20 minutes and held ones are favoured, which keeps turnover down.
-- **Size.** Inverse-volatility weights, at most 30% a name and 90% in all, scaled down to a 0.9% daily volatility budget.
+- **Size.** Inverse-volatility weights, at most 24% a name and 90% in all, scaled down to a 0.9% daily volatility budget.
 - **Exit.** Flat for the day at -1%, or after giving back 35% of a day that reached +1%. Everything is sold ten minutes
   before the bell.
 

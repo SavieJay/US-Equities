@@ -41,7 +41,7 @@ export const DEFAULT_PARAMS: Params = {
   warmupMin: 30,
   lookbackMin: 45,
   maxNames: 4,
-  maxNameWeight: 0.3,
+  maxNameWeight: 0.24, // the venue refuses an opening order over 25% of equity
   maxGross: 0.9,
   targetDailyVol: 0.009,
   assumedCorrelation: 0.7,

@@ -86,8 +86,8 @@ test('everything is sold before the bell', () => {
 
 test('orders sell first, close out exact quantities and skip small drifts', () => {
   const positions = new Map([
-    ['SPY', { symbol: 'SPY', qty: '12.345678', markPrice: 500 }],
-    ['QQQ', { symbol: 'QQQ', qty: '40', markPrice: 500 }],
+    ['SPY', { symbol: 'SPY', qty: '12.345678', markPrice: 500, markedAt: OPEN }],
+    ['QQQ', { symbol: 'QQQ', qty: '40', markPrice: 500, markedAt: OPEN }],
   ]);
   const orders = planOrders(new Map([['IWM', 0.2], ['SPY', 0], ['QQQ', 0.21]]), positions, 100_000);
   assert.deepEqual(orders.map((o) => [o.side, o.symbol, o.qty ?? o.notional]), [

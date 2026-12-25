@@ -4,7 +4,17 @@ export interface Position {
   symbol: string;
   /** Kept as the venue's own decimal string so a close-out sells exactly what is held. */
   qty: string;
+  /** The bid a long would close at, or null while the venue has no mark. */
   markPrice: number | null;
+  /** When that mark was taken, epoch ms; the venue stores about one a minute. */
+  markedAt: number | null;
+}
+
+interface VenuePosition {
+  symbol: string;
+  qty?: string;
+  mark_price?: string;
+  marked_at?: string;
 }
 
 export interface OrderRequest {
@@ -67,12 +77,16 @@ export class Venue {
   }
 
   async positions(): Promise<Position[]> {
-    const list = await this.#call<{ items?: { symbol: string; qty?: string | number; mark_price?: string | number | null }[] }>(
-      '/v1/positions',
-    );
+    const list = await this.#call<{ items?: VenuePosition[] }>('/v1/positions');
     return (list.items ?? []).map((p) => {
       const mark = Number(p.mark_price ?? NaN);
-      return { symbol: p.symbol, qty: String(p.qty ?? '0'), markPrice: Number.isFinite(mark) && mark > 0 ? mark : null };
+      const at = Date.parse(p.marked_at ?? '');
+      return {
+        symbol: p.symbol,
+        qty: String(p.qty ?? '0'),
+        markPrice: mark > 0 ? mark : null,
+        markedAt: Number.isFinite(at) ? at : null,
+      };
     });
   }
 

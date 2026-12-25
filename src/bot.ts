@@ -81,8 +81,12 @@ async function tick(venue: Venue, state: BotState, session: Session, commit8: st
     state.refused = [];
   }
   const positions = new Map(list.map((p) => [p.symbol, p]));
-  for (const { symbol, markPrice } of list) {
-    if (markPrice !== null && SYMBOLS.includes(symbol)) (state.marks[symbol] ??= []).push({ t: nowMs, p: markPrice });
+  for (const { symbol, markPrice, markedAt } of list) {
+    if (markPrice === null || !SYMBOLS.includes(symbol)) continue;
+    const series = (state.marks[symbol] ??= []);
+    const t = markedAt ?? nowMs;
+    // A mark from before the bell, or one already seen, would read as a flat minute and understate volatility.
+    if (t >= session.openMs && t > (series.at(-1)?.t ?? 0)) series.push({ t, p: markPrice });
   }
 
   const decision = decide({
